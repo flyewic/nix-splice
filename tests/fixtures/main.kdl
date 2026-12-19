@@ -1,0 +1,6 @@
+section {
+    key "@splice:item@"
+    // @splice:if extra
+    extra true
+    // @splice:endif
+}
