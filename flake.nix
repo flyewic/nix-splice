@@ -38,6 +38,37 @@
               pkgs.runCommand "nix-splice-tests" { } "touch $out"
             else
               throw "nix-splice test failures:\n${lib.generators.toPretty { } tests}";
+
+          formatting = pkgs.runCommand "nix-splice-formatting" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
+            find ${self} -name '*.nix' -exec nixfmt --check {} +
+            touch $out
+          '';
+
+          statix = pkgs.runCommand "nix-splice-statix" { nativeBuildInputs = [ pkgs.statix ]; } ''
+            statix check ${self}
+            touch $out
+          '';
+
+          deadnix = pkgs.runCommand "nix-splice-deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
+            deadnix --fail ${self}
+            touch $out
+          '';
+        }
+      );
+
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          default = pkgs.mkShellNoCC {
+            packages = [
+              pkgs.nixfmt-tree
+              pkgs.statix
+              pkgs.deadnix
+            ];
+          };
         }
       );
 

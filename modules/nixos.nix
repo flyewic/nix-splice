@@ -22,9 +22,13 @@ in
     };
   };
 
-  config = lib.mkIf (cfg.etc != { } || cfg.etcDirs != { }) {
-    environment.etc = lib.mkMerge (
-      (helpers.renderDirEntries cfg cfg.etcDirs) ++ [ (helpers.renderFileEntries cfg cfg.etc) ]
-    );
+  config = helpers.mkRenderedEntries {
+    inherit cfg;
+    attrPath = [
+      "environment"
+      "etc"
+    ];
+    files = cfg.etc;
+    dirs = cfg.etcDirs;
   };
 }

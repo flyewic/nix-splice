@@ -15,24 +15,14 @@ let
         let
           rel = if relPrefix == "" then name else "${relPrefix}/${name}";
           full = dir + "/${name}";
+          fileEntry = [ { inherit rel full; } ];
         in
         if kind == "directory" then
           listFilesRel full rel
         else if kind == "regular" then
-          [
-            {
-              inherit rel full;
-            }
-          ]
+          fileEntry
         else if kind == "symlink" then
-          if (builtins.tryEval (builtins.readDir full)).success then
-            listFilesRel full rel
-          else
-            [
-              {
-                inherit rel full;
-              }
-            ]
+          if (builtins.tryEval (builtins.readDir full)).success then listFilesRel full rel else fileEntry
         else
           [ ]
       ) entries
@@ -96,11 +86,11 @@ let
     let
       mergeVars = extra: if extra == { } then vars else lib.recursiveUpdate vars extra;
 
-      renderWith =
-        extraVars: text:
-        splice {
+      mkRenderer =
+        fn: argName: extraVars: value:
+        fn {
+          ${argName} = value;
           inherit
-            text
             prefix
             strict
             keepMarkers
@@ -108,29 +98,9 @@ let
           vars = mergeVars extraVars;
         };
 
-      renderFileWith =
-        extraVars: path:
-        spliceFile {
-          inherit
-            path
-            prefix
-            strict
-            keepMarkers
-            ;
-          vars = mergeVars extraVars;
-        };
-
-      renderDirWith =
-        extraVars: dir:
-        spliceDir {
-          inherit
-            dir
-            prefix
-            strict
-            keepMarkers
-            ;
-          vars = mergeVars extraVars;
-        };
+      renderWith = mkRenderer splice "text";
+      renderFileWith = mkRenderer spliceFile "path";
+      renderDirWith = mkRenderer spliceDir "dir";
     in
     {
       inherit

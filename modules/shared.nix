@@ -11,6 +11,25 @@ let
       keepMarkers
       ;
   };
+
+  renderOptions =
+    lib.mapAttrs
+      (
+        _: description:
+        lib.mkOption {
+          type = lib.types.raw;
+          readOnly = true;
+          inherit description;
+        }
+      )
+      {
+        render = "Render a string using `config.splice` settings and `vars`.";
+        renderWith = "Render a string with extra variables merged over `config.splice.vars`.";
+        renderFile = "Read and render a file path using `config.splice` settings and `vars`.";
+        renderFileWith = "Read and render a file path with extra variables merged over `config.splice.vars`.";
+        renderDir = "Recursively render all files in a directory into a `{ relPath = text; }` attrset.";
+        renderDirWith = "Recursively render all files in a directory with extra variables merged over `config.splice.vars`.";
+      };
 in
 {
   key = "nix-splice-shared";
@@ -39,43 +58,8 @@ in
       default = { };
       description = "Variables and replacement snippets exposed to spliced config files (nested attrsets addressed via dot paths).";
     };
-
-    render = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Render a string using `config.splice` settings and `vars`.";
-    };
-
-    renderWith = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Render a string with extra variables merged over `config.splice.vars`.";
-    };
-
-    renderFile = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Read and render a file path using `config.splice` settings and `vars`.";
-    };
-
-    renderFileWith = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Read and render a file path with extra variables merged over `config.splice.vars`.";
-    };
-
-    renderDir = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Recursively render all files in a directory into a `{ relPath = text; }` attrset.";
-    };
-
-    renderDirWith = lib.mkOption {
-      type = lib.types.raw;
-      readOnly = true;
-      description = "Recursively render all files in a directory with extra variables merged over `config.splice.vars`.";
-    };
-  };
+  }
+  // renderOptions;
 
   config.splice = {
     inherit (splicer)

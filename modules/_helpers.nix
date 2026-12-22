@@ -1,53 +1,55 @@
 # Shared option types and rendering helpers for platform modules (NixOS, Hjem, Home Manager).
 { spliceLib, lib }:
 let
-  mkEntrySubmodule =
+  mkEntryType =
     {
       sourceDesc,
       extraOptions ? { },
     }:
-    lib.types.submodule {
-      options = {
-        source = lib.mkOption {
-          type = lib.types.path;
-          description = sourceDesc;
-        };
-        vars = lib.mkOption {
-          type = lib.types.attrsOf lib.types.anything;
-          default = { };
-          description = "Extra variables merged over `config.splice.vars` for this entry.";
-        };
-        prefix = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Override `config.splice.prefix` for this entry.";
-        };
-        strict = lib.mkOption {
-          type = lib.types.nullOr lib.types.bool;
-          default = null;
-          description = "Override `config.splice.strict` for this entry.";
-        };
-        keepMarkers = lib.mkOption {
-          type = lib.types.nullOr lib.types.bool;
-          default = null;
-          description = "Override `config.splice.keepMarkers` for this entry.";
-        };
+    lib.types.coercedTo lib.types.path (source: { inherit source; }) (
+      lib.types.submodule {
+        options = {
+          source = lib.mkOption {
+            type = lib.types.path;
+            description = sourceDesc;
+          };
+          vars = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = { };
+            description = "Extra variables merged over `config.splice.vars` for this entry.";
+          };
+          prefix = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Override `config.splice.prefix` for this entry.";
+          };
+          strict = lib.mkOption {
+            type = lib.types.nullOr lib.types.bool;
+            default = null;
+            description = "Override `config.splice.strict` for this entry.";
+          };
+          keepMarkers = lib.mkOption {
+            type = lib.types.nullOr lib.types.bool;
+            default = null;
+            description = "Override `config.splice.keepMarkers` for this entry.";
+          };
+        }
+        // extraOptions;
       }
-      // extraOptions;
-    };
+    );
 
-  fileEntryType = lib.types.coercedTo lib.types.path (source: { inherit source; }) (mkEntrySubmodule {
+  fileEntryType = mkEntryType {
     sourceDesc = "Template file path to splice.";
-  });
+  };
 
-  dirEntryType = lib.types.coercedTo lib.types.path (source: { inherit source; }) (mkEntrySubmodule {
+  dirEntryType = mkEntryType {
     sourceDesc = "Template directory path to recursively splice.";
     extraOptions.filter = lib.mkOption {
       type = lib.types.functionTo lib.types.bool;
       default = _relPath: true;
       description = "Predicate on relative paths to include when splicing the directory.";
     };
-  });
+  };
 
   resolveArgs = cfg: entry: {
     vars = if entry.vars == { } then cfg.vars else lib.recursiveUpdate cfg.vars entry.vars;
@@ -87,6 +89,19 @@ let
       ) rendered
     ) entries;
 
+  mkRenderedEntries =
+    {
+      cfg,
+      attrPath,
+      files ? { },
+      dirs ? { },
+    }:
+    lib.mkIf (files != { } || dirs != { }) (
+      lib.setAttrByPath attrPath (
+        lib.mkMerge ((renderDirEntries cfg dirs) ++ [ (renderFileEntries cfg files) ])
+      )
+    );
+
   # Factory for user-level modules (Hjem and Home Manager).
   mkUserModule =
     {
@@ -96,7 +111,7 @@ let
       xdgOptionName,
       homeOptionName,
     }:
-    { config, lib, ... }:
+    { config, ... }:
     let
       cfg = config.splice;
     in
@@ -125,14 +140,17 @@ let
       };
 
       config = lib.mkMerge [
-        (lib.mkIf (cfg.xdgConfigFiles != { } || cfg.xdgConfigDirs != { }) (
-          lib.setAttrByPath xdgAttrPath (
-            lib.mkMerge (
-              (renderDirEntries cfg cfg.xdgConfigDirs) ++ [ (renderFileEntries cfg cfg.xdgConfigFiles) ]
-            )
-          )
-        ))
-        (lib.mkIf (cfg.files != { }) (lib.setAttrByPath homeAttrPath (renderFileEntries cfg cfg.files)))
+        (mkRenderedEntries {
+          inherit cfg;
+          attrPath = xdgAttrPath;
+          files = cfg.xdgConfigFiles;
+          dirs = cfg.xdgConfigDirs;
+        })
+        (mkRenderedEntries {
+          inherit cfg;
+          inherit (cfg) files;
+          attrPath = homeAttrPath;
+        })
       ];
     };
 in
@@ -142,6 +160,7 @@ in
     dirEntryType
     renderFileEntries
     renderDirEntries
+    mkRenderedEntries
     mkUserModule
     ;
 }
